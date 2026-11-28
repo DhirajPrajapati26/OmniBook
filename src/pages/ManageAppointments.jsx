@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -244,11 +243,12 @@ function ManageAppointments() {
             </div>
           ) : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[1050px] text-left text-sm">
+              <table className="w-full min-w-[1150px] text-left text-sm">
                 <thead className="bg-[#f5f6f1] text-xs uppercase tracking-wide text-[#718078]">
                   <tr>
                     <th className="px-5 py-4">Customer</th>
                     <th className="px-5 py-4">Service</th>
+                    <th className="px-5 py-4">Provider</th>
                     <th className="px-5 py-4">Date &amp; time</th>
                     <th className="px-5 py-4">Amount</th>
                     <th className="px-5 py-4">Current status</th>
@@ -276,6 +276,7 @@ function ManageAppointments() {
                           </div>
                         </td>
                         <td className="px-5 py-4 font-medium text-[#46564c]">{service.name || "Service unavailable"}</td>
+                        <td className="px-5 py-4 text-[#647168]">{appointment.provider?.name || "—"}</td>
                         <td className="px-5 py-4 text-[#647168]">
                           <p>{formatDate(appointment.appointmentDate || appointment.startTime)}</p>
                           <p className="mt-1 text-xs text-[#718078]">{formatTime(appointment.startTime)}</p>

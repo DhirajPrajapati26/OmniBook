@@ -1,4 +1,3 @@
-
 import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 
 import Home from "./pages/Home";
@@ -10,6 +9,7 @@ import MyAppointments from "./pages/MyAppointments";
 import AIAssistant from "./pages/AIAssistant";
 import AdminDashboard from "./pages/AdminDashboard";
 import ManageServices from "./pages/ManageServices";
+import ManageProviders from "./pages/ManageProviders";
 import ManageAppointments from "./pages/ManageAppointments";
 
 function App() {
@@ -27,6 +27,7 @@ function App() {
 
         <Route path="/admin" element={<AdminDashboard />} />
         <Route path="/admin/services" element={<ManageServices />} />
+        <Route path="/admin/providers" element={<ManageProviders />} />
         <Route path="/admin/appointments" element={<ManageAppointments />} />
 
         <Route path="*" element={<Navigate to="/" replace />} />

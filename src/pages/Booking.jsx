@@ -1,5 +1,4 @@
-
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useParams, useNavigate } from "react-router-dom";
 import {
   ArrowLeft,
@@ -7,17 +6,33 @@ import {
   Clock,
   CheckCircle2,
   LoaderCircle,
+  UserRound,
 } from "lucide-react";
 import api from "../api/axios";
+
+const ANY_PROVIDER = "any";
+
+// "16:30" -> "4:30 PM"
+const formatTime = (value) => {
+  if (!/^\d{2}:\d{2}$/.test(value || "")) return value || "";
+  const [h, m] = value.split(":").map(Number);
+  const suffix = h >= 12 ? "PM" : "AM";
+  const hour12 = h % 12 === 0 ? 12 : h % 12;
+  return `${hour12}:${String(m).padStart(2, "0")} ${suffix}`;
+};
 
 function Booking() {
   const { serviceId } = useParams();
   const navigate = useNavigate();
 
-  const [date, setDate] = useState("");
-  const [slots, setSlots] = useState([]);
   const [service, setService] = useState(null);
-  const [selectedSlot, setSelectedSlot] = useState(null);
+  const [loadingService, setLoadingService] = useState(true);
+
+  const [date, setDate] = useState("");
+  const [slots, setSlots] = useState([]); // [{ providerId, providerName, startTime, endTime }]
+  const [providerChoice, setProviderChoice] = useState(ANY_PROVIDER);
+  const [selectedSlot, setSelectedSlot] = useState(null); // one slot object
+
   const [loadingSlots, setLoadingSlots] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
@@ -25,16 +40,54 @@ function Booking() {
 
   const today = (() => {
     const now = new Date();
-    const localDate = new Date(
-      now.getTime() - now.getTimezoneOffset() * 60000
-    );
+    const localDate = new Date(now.getTime() - now.getTimezoneOffset() * 60000);
     return localDate.toISOString().slice(0, 10);
   })();
 
+  // Load the service (name, price, duration) once.
+  useEffect(() => {
+    let cancelled = false;
+
+    const loadService = async () => {
+      setLoadingService(true);
+      try {
+        const response = await api.get("/services");
+        const found = (response.data.services || []).find(
+          (item) => item._id === serviceId
+        );
+        if (cancelled) return;
+
+        if (found) {
+          setService(found);
+        } else {
+          setError("This service could not be found or is no longer active.");
+        }
+      } catch (err) {
+        if (!cancelled) {
+          setError(err.response?.data?.message || "Could not load the service.");
+        }
+      } finally {
+        if (!cancelled) setLoadingService(false);
+      }
+    };
+
+    loadService();
+    return () => {
+      cancelled = true;
+    };
+  }, [serviceId]);
+
+  const fetchSlots = async (forDate) => {
+    const response = await api.get("/bookings/slots", {
+      params: { serviceId, date: forDate },
+    });
+    return response.data.slots || [];
+  };
+
+  // Load free slots whenever the date changes.
   useEffect(() => {
     if (!date || !serviceId) {
       setSlots([]);
-      setService(null);
       setSelectedSlot(null);
       return;
     }
@@ -46,52 +99,80 @@ function Booking() {
       setError("");
       setNotice("");
       setSlots([]);
-      setService(null);
       setSelectedSlot(null);
+      setProviderChoice(ANY_PROVIDER);
 
       try {
-        const response = await api.get("/bookings/slots", {
-          params: { serviceId, date },
-        });
-
+        const result = await fetchSlots(date);
         if (cancelled) return;
 
-        setSlots(response.data.slots || []);
-        setService(response.data.service || null);
-
-        if (
-          !response.data.slots?.some((slot) => slot.available)
-        ) {
+        setSlots(result);
+        if (result.length === 0) {
           setNotice(
-            "No available slots for this date. Please choose another date."
+            "No available times on this date. Please choose another date."
           );
         }
       } catch (err) {
         if (!cancelled) {
           setError(
-            err.response?.data?.message ||
-              "Could not load available time slots."
+            err.response?.data?.message || "Could not load available time slots."
           );
         }
       } finally {
-        if (!cancelled) {
-          setLoadingSlots(false);
-        }
+        if (!cancelled) setLoadingSlots(false);
       }
     };
 
     loadSlots();
-
     return () => {
       cancelled = true;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [date, serviceId]);
 
-  const selectDate = (value) => {
-    setDate(value);
+  // Providers who have at least one free slot on this date.
+  const providers = useMemo(() => {
+    const map = new Map();
+    slots.forEach((slot) => {
+      if (!map.has(slot.providerId)) {
+        map.set(slot.providerId, {
+          id: slot.providerId,
+          name: slot.providerName,
+        });
+      }
+    });
+    return [...map.values()].sort((a, b) => a.name.localeCompare(b.name));
+  }, [slots]);
+
+  // Times to show for the chosen provider ("any" merges all providers).
+  const visibleTimes = useMemo(() => {
+    const byTime = new Map();
+
+    slots
+      .filter(
+        (slot) =>
+          providerChoice === ANY_PROVIDER || slot.providerId === providerChoice
+      )
+      .forEach((slot) => {
+        if (!byTime.has(slot.startTime)) byTime.set(slot.startTime, []);
+        byTime.get(slot.startTime).push(slot);
+      });
+
+    return [...byTime.entries()]
+      .sort(([a], [b]) => a.localeCompare(b))
+      .map(([startTime, options]) => ({
+        startTime,
+        options,
+        // With "any provider", the first provider who is free gets the booking.
+        slot: options[0],
+        providerCount: options.length,
+      }));
+  }, [slots, providerChoice]);
+
+  const chooseProvider = (value) => {
+    setProviderChoice(value);
     setSelectedSlot(null);
     setError("");
-    setNotice("");
   };
 
   const confirmBooking = async () => {
@@ -104,36 +185,28 @@ function Booking() {
       await api.post("/bookings/confirm", {
         confirmed: true,
         serviceId,
+        providerId: selectedSlot.providerId,
+        appointmentDate: date,
         startTime: selectedSlot.startTime,
       });
 
       navigate("/appointments", {
-        state: {
-          message: "Your appointment has been booked successfully.",
-        },
+        state: { message: "Your appointment has been booked successfully." },
       });
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Booking failed. Please select another slot and try again."
+          "Booking failed. Please select another time and try again."
       );
 
-      // Refresh availability in case another customer
-      // booked the selected slot.
+      // Someone else may have taken the slot: refresh what is free.
       try {
-        const response = await api.get("/bookings/slots", {
-          params: { serviceId, date },
-        });
-
-        setSlots(response.data.slots || []);
-        setService(response.data.service || service);
+        const result = await fetchSlots(date);
+        setSlots(result);
         setSelectedSlot(null);
-
-        if (
-          !response.data.slots?.some((slot) => slot.available)
-        ) {
+        if (result.length === 0) {
           setNotice(
-            "No available slots for this date. Please choose another date."
+            "No available times on this date. Please choose another date."
           );
         }
       } catch {
@@ -155,8 +228,12 @@ function Booking() {
       })
     : "";
 
-  const availableSlots = slots.filter((slot) => slot.available);
-  const unavailableSlots = slots.filter((slot) => !slot.available);
+  const chipClass = (selected) =>
+    `rounded-full border px-4 py-2 text-sm font-medium transition ${
+      selected
+        ? "border-[#214e41] bg-[#214e41] text-white"
+        : "border-[#dfe4db] bg-white text-[#35483d] hover:border-[#78977b] hover:bg-[#f5f8f2]"
+    } disabled:cursor-not-allowed disabled:opacity-60`;
 
   return (
     <main className="min-h-screen bg-[#faf9f6] px-4 py-8 text-[#263a31] sm:py-12">
@@ -179,16 +256,18 @@ function Booking() {
           </p>
 
           <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#214e41]">
-            Book an appointment
+            {service ? `Book ${service.name}` : "Book an appointment"}
           </h1>
 
           <p className="mt-2 text-sm leading-6 text-[#718078]">
-            Choose a date, select an available time, and review your
-            appointment before confirming.
+            {service
+              ? `${service.duration} minutes · ₹${service.price}. `
+              : ""}
+            Choose a date, pick a provider if you like, then select a time.
           </p>
 
           <div className="mt-8 space-y-6">
-            {/* Appointment date */}
+            {/* Date */}
             <div>
               <label
                 htmlFor="date"
@@ -202,43 +281,72 @@ function Booking() {
                 type="date"
                 min={today}
                 value={date}
-                onChange={(event) => selectDate(event.target.value)}
+                disabled={loadingService || !service}
+                onChange={(event) => {
+                  setDate(event.target.value);
+                  setError("");
+                }}
                 className={fieldClass}
               />
             </div>
 
-            {/* Time slots */}
             {date && (
-              <section aria-live="polite">
-                <div className="mb-3 flex items-center justify-between gap-3">
-                  <h2 className="text-sm font-semibold text-[#35483d]">
-                    Available time slots
-                  </h2>
-
-                  {service && (
-                    <span className="text-xs text-[#718078]">
-                      {service.duration} min per appointment
-                    </span>
-                  )}
-                </div>
-
+              <section aria-live="polite" className="space-y-6">
                 {loadingSlots ? (
-                  <div className="flex items-center gap-2 py-5 text-sm text-[#718078]">
+                  <div className="flex items-center gap-2 py-3 text-sm text-[#718078]">
                     <LoaderCircle size={18} className="animate-spin" />
-                    Loading available slots...
+                    Loading available times...
                   </div>
                 ) : slots.length > 0 ? (
-                  <div className="space-y-4">
-                    {/* Show only available slots by default */}
-                    {availableSlots.length > 0 ? (
+                  <>
+                    {/* Provider */}
+                    <div>
+                      <h2 className="mb-3 text-sm font-semibold text-[#35483d]">
+                        Provider
+                      </h2>
+
+                      <div className="flex flex-wrap gap-2">
+                        <button
+                          type="button"
+                          disabled={submitting}
+                          onClick={() => chooseProvider(ANY_PROVIDER)}
+                          aria-pressed={providerChoice === ANY_PROVIDER}
+                          className={chipClass(providerChoice === ANY_PROVIDER)}
+                        >
+                          Any available
+                        </button>
+
+                        {providers.map((provider) => (
+                          <button
+                            key={provider.id}
+                            type="button"
+                            disabled={submitting}
+                            onClick={() => chooseProvider(provider.id)}
+                            aria-pressed={providerChoice === provider.id}
+                            className={chipClass(providerChoice === provider.id)}
+                          >
+                            {provider.name}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+
+                    {/* Times */}
+                    <div>
+                      <h2 className="mb-3 text-sm font-semibold text-[#35483d]">
+                        Available times
+                      </h2>
+
                       <div className="grid grid-cols-3 gap-2 sm:grid-cols-4">
-                        {availableSlots.map((slot) => {
+                        {visibleTimes.map(({ startTime, slot }) => {
                           const selected =
-                            selectedSlot?.startTime === slot.startTime;
+                            selectedSlot?.startTime === startTime &&
+                            (providerChoice !== ANY_PROVIDER ||
+                              selectedSlot?.providerId === slot.providerId);
 
                           return (
                             <button
-                              key={slot.startTime}
+                              key={startTime}
                               type="button"
                               disabled={submitting}
                               onClick={() => {
@@ -252,51 +360,14 @@ function Booking() {
                                   : "border-[#dfe4db] bg-white text-[#35483d] hover:border-[#78977b] hover:bg-[#f5f8f2]"
                               } disabled:cursor-not-allowed disabled:opacity-60`}
                             >
-                              {slot.time}
+                              {formatTime(startTime)}
                             </button>
                           );
                         })}
                       </div>
-                    ) : (
-                      <p className="rounded-xl bg-[#f6f7f3] p-4 text-sm text-[#718078]">
-                        No available times for this date. Please choose
-                        another date.
-                      </p>
-                    )}
-
-                    {/* Expand to see unavailable slots */}
-                    {unavailableSlots.length > 0 && (
-                      <details className="rounded-xl border border-[#eceee9] bg-[#fafbf8] p-3">
-                        <summary className="cursor-pointer text-sm font-medium text-[#718078]">
-                          Show unavailable times (
-                          {unavailableSlots.length})
-                        </summary>
-
-                        <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-4">
-                          {unavailableSlots.map((slot) => (
-                            <div
-                              key={slot.startTime}
-                              className="rounded-lg border border-[#eceee9] bg-[#f0f1ee] px-2 py-3 text-center text-sm text-[#9aa29a]"
-                            >
-                              <span className="line-through">
-                                {slot.time}
-                              </span>
-                              <span className="mt-1 block text-xs">
-                                Unavailable
-                              </span>
-                            </div>
-                          ))}
-                        </div>
-                      </details>
-                    )}
-                  </div>
-                ) : (
-                  !error && (
-                    <p className="rounded-xl bg-[#f6f7f3] p-4 text-sm text-[#718078]">
-                      No time slots available for this date.
-                    </p>
-                  )
-                )}
+                    </div>
+                  </>
+                ) : null}
               </section>
             )}
 
@@ -315,7 +386,7 @@ function Booking() {
               </p>
             )}
 
-            {/* Appointment review */}
+            {/* Review */}
             {selectedSlot && service && (
               <section className="rounded-2xl border border-[#dfe7dc] bg-[#fbfcf9] p-5">
                 <p className="flex items-center gap-2 text-sm font-bold text-[#214e41]">
@@ -340,7 +411,13 @@ function Booking() {
 
                   <p className="flex items-center gap-2">
                     <Clock size={16} />
-                    {selectedSlot.time}
+                    {formatTime(selectedSlot.startTime)} –{" "}
+                    {formatTime(selectedSlot.endTime)}
+                  </p>
+
+                  <p className="flex items-center gap-2">
+                    <UserRound size={16} />
+                    Provider: {selectedSlot.providerName}
                   </p>
 
                   <p>Duration: {service.duration} minutes</p>

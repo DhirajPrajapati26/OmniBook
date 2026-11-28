@@ -1,4 +1,3 @@
-
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import {
@@ -60,6 +59,7 @@ setMessages((previous) => [
     bookingCreated: data.bookingCreated === true,
     bookingId: data.bookingId || null,
     proposedAppointment: data.proposedAppointment || null,
+    quickReplies: Array.isArray(data.quickReplies) ? data.quickReplies : [],
   },
 ]);
 
@@ -136,6 +136,26 @@ setMessages((previous) => [
                       <p className="mb-3 flex items-center gap-2 text-sm font-semibold text-[#214e41]">
                         <Clock size={17} /> Confirm your appointment
                       </p>
+                      {message.proposedAppointment && (
+                        <p className="mb-3 text-sm text-[#46564c]">
+                          {message.proposedAppointment.serviceName}
+                          {message.proposedAppointment.providerName
+                            ? ` with ${message.proposedAppointment.providerName}`
+                            : ""}
+                          {" · "}
+                          {new Date(
+                            message.proposedAppointment.startTime
+                          ).toLocaleString("en-IN", {
+                            timeZone: "Asia/Kolkata",
+                            weekday: "short",
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })}
+                        </p>
+                      )}
                       <div className="flex flex-wrap gap-2">
                         <button
                           type="button"
@@ -156,6 +176,24 @@ setMessages((previous) => [
                       </div>
                     </div>
                   )}
+
+                  {/* Quick-reply buttons, only under the latest assistant message */}
+                  {message.quickReplies?.length > 0 &&
+                    index === messages.length - 1 &&
+                    !loading && (
+                      <div className="flex flex-wrap gap-2">
+                        {message.quickReplies.map((reply) => (
+                          <button
+                            key={`${reply.label}-${reply.value}`}
+                            type="button"
+                            onClick={() => sendMessageContent(reply.value)}
+                            className="rounded-full border border-[#cfdccb] bg-white px-4 py-2 text-sm font-medium text-[#214e41] transition hover:bg-[#f0f5ed]"
+                          >
+                            {reply.label}
+                          </button>
+                        ))}
+                      </div>
+                    )}
 
                   {message.bookingCreated && (
                     <div className="rounded-2xl border border-[#cfe0cd] bg-[#f0f6ee] p-4 text-sm text-[#285b3b]">

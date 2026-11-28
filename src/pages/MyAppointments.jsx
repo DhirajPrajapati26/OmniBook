@@ -1,4 +1,3 @@
-
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import {
@@ -8,6 +7,7 @@ import {
   Clock,
   ArrowRight,
   Leaf,
+  UserRound,
 } from "lucide-react";
 import api from "../api/axios";
 
@@ -323,6 +323,13 @@ function MyAppointments() {
                       <Clock size={16} className="text-[#78977b]" />
                       Duration: {item.service?.duration ?? "—"} minutes
                     </p>
+
+                    {item.provider?.name && (
+                      <p className="flex items-center gap-2">
+                        <UserRound size={16} className="text-[#78977b]" />
+                        Provider: {item.provider.name}
+                      </p>
+                    )}
 
                     <p className="font-semibold text-[#263a31]">
                       Price: ₹

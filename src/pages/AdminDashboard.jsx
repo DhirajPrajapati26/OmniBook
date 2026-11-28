@@ -1,4 +1,3 @@
-
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
@@ -16,6 +15,7 @@ import {
   BarChart3,
   ClipboardList,
   Leaf,
+  UserRound,
 } from "lucide-react";
 import api from "../api/axios";
 
@@ -587,13 +587,21 @@ export default function AdminDashboard() {
                 </p>
               </div>
 
-              <div className="grid gap-5 lg:grid-cols-2">
+              <div className="grid gap-5 lg:grid-cols-3">
                 <ManagementCard
                   to="/admin/services"
                   icon={<BriefcaseBusiness size={24} />}
                   title="Manage Services"
                   description="Add services, edit descriptions and prices, or deactivate services."
                   count={`${services.length} services found`}
+                />
+
+                <ManagementCard
+                  to="/admin/providers"
+                  icon={<UserRound size={24} />}
+                  title="Manage Providers"
+                  description="Add providers, set their working hours and days off, and choose the services they offer."
+                  count="Providers and schedules"
                 />
 
                 <ManagementCard

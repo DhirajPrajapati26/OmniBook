@@ -14,6 +14,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 import ManageServices from "./pages/ManageServices";
 import ManageProviders from "./pages/ManageProviders";
 import ManageAppointments from "./pages/ManageAppointments";
+import ManageCategories from "./pages/ManageCategories"
 
 function App() {
   return (
@@ -34,6 +35,7 @@ function App() {
         <Route path="/admin" element={<AdminDashboard />} />
 
         <Route path="/admin/services" element={<ManageServices />} />
+        <Route path="/admin/categories" element={<ManageCategories />} />
         <Route path="/admin/providers" element={<ManageProviders />} />
         <Route
           path="/admin/appointments"

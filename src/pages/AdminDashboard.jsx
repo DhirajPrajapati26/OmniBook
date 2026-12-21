@@ -16,6 +16,7 @@ import {
   ClipboardList,
   Leaf,
   UserRound,
+  Tag,
 } from "lucide-react";
 import api from "../api/axios";
 
@@ -95,6 +96,7 @@ export default function AdminDashboard() {
 
   const [appointments, setAppointments] = useState([]);
   const [services, setServices] = useState([]);
+  const [categories, setCategories] = useState([]);
   const [providers, setProviders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
@@ -110,14 +112,16 @@ export default function AdminDashboard() {
     setError("");
 
     try {
-      const [bookingResponse, serviceResponse, providerResponse] = await Promise.all([
+      const [bookingResponse, serviceResponse, categoryResponse, providerResponse] = await Promise.all([
         api.get("/bookings"),
         api.get("/services/admin/all"),
+        api.get("/categories"),
         api.get("/providers/admin"),
       ]);
 
       setAppointments(bookingResponse.data.bookings || []);
       setServices(serviceResponse.data.services || []);
+      setCategories(categoryResponse.data.categories || categoryResponse.data.category || []);
       setProviders(providerResponse.data.providers || providerResponse.data.provider || []);
       setHasLoaded(true);
     } catch (err) {
@@ -590,13 +594,21 @@ export default function AdminDashboard() {
                 </p>
               </div>
 
-              <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
+              <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-4">
                 <ManagementCard
                   to="/admin/services"
                   icon={<BriefcaseBusiness size={24} />}
                   title="Manage Services"
                   description="Add services, edit descriptions and prices, or deactivate services."
                   count={`${services.length} services found`}
+                />
+
+                <ManagementCard
+                  to="/admin/categories"
+                  icon={<Tag size={24} />}
+                  title="Manage Categories"
+                  description="Group related services and control which categories customers can browse."
+                  count={`${categories.length} categories found`}
                 />
 
                 <ManagementCard

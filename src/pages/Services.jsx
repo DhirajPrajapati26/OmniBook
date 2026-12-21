@@ -14,10 +14,19 @@ import {
 } from "lucide-react";
 import api from "../api/axios";
 
+const categoryIdOf = (service) =>
+  service?.categoryId?._id ||
+  service?.categoryId ||
+  service?.category?._id ||
+  service?.category ||
+  "";
+
 export default function Services() {
   const navigate = useNavigate();
 
   const [services, setServices] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [selectedCategory, setSelectedCategory] = useState("all");
   const [search, setSearch] = useState("");
 
   const [user, setUser] = useState(null);
@@ -59,7 +68,7 @@ export default function Services() {
     };
   }, []);
 
-  // Load services
+  // Load services and categories
   useEffect(() => {
     let alive = true;
 
@@ -68,11 +77,22 @@ export default function Services() {
       setError("");
 
       try {
-        const serviceResult = await api.get("/services/active");
+        const [serviceResult, categoryResult] = await Promise.all([
+          api.get("/services/active"),
+          api.get("/categories/active").catch(() => ({
+            data: { categories: [] },
+          })),
+        ]);
 
         if (!alive) return;
 
         setServices(serviceResult.data.services || []);
+
+        setCategories(
+          categoryResult.data.categories ||
+          categoryResult.data.category ||
+          []
+        );
       } catch (err) {
         if (alive) {
           setError(
@@ -110,6 +130,10 @@ export default function Services() {
 
   const visibleServices = useMemo(() => {
     return services.filter((service) => {
+      const matchesCategory =
+        selectedCategory === "all" ||
+        String(categoryIdOf(service)) === String(selectedCategory);
+
       const term = search.trim().toLowerCase();
 
       const matchesSearch =
@@ -118,9 +142,9 @@ export default function Services() {
           .toLowerCase()
           .includes(term);
 
-      return matchesSearch;
+      return matchesCategory && matchesSearch;
     });
-  }, [services, search]);
+  }, [services, selectedCategory, search]);
 
   return (
     <div className="min-h-screen bg-[#f7f6f0] text-[#263a31]">
@@ -208,7 +232,7 @@ export default function Services() {
             </h1>
 
             <p className="mt-4 max-w-xl text-base leading-7 text-[#778078]">
-              Browse the services, compare the details, and choose a time that
+              Browse by category, compare the details, and choose a time that
               works. No endless back-and-forth required.
             </p>
           </div>
@@ -232,7 +256,36 @@ export default function Services() {
           </div>
         </div>
 
-        <div className="mt-10 flex flex-col gap-4 border-y border-[#e6e5da] py-5 sm:flex-row sm:items-center sm:justify-end">
+        <div className="mt-10 flex flex-col gap-4 border-y border-[#e6e5da] py-5 sm:flex-row sm:items-center sm:justify-between">
+          <div className="flex flex-wrap gap-2">
+            <button
+              type="button"
+              onClick={() => setSelectedCategory("all")}
+              className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+                selectedCategory === "all"
+                  ? "bg-[#214e41] text-white"
+                  : "border border-[#dfe4db] bg-[#fffefa] text-[#536257] hover:border-[#aebfa8]"
+              }`}
+            >
+              Everything
+            </button>
+
+            {categories.map((category) => (
+              <button
+                key={category._id}
+                type="button"
+                onClick={() => setSelectedCategory(category._id)}
+                className={`rounded-full px-4 py-2 text-sm font-semibold transition ${
+                  selectedCategory === category._id
+                    ? "bg-[#214e41] text-white"
+                    : "border border-[#dfe4db] bg-[#fffefa] text-[#536257] hover:border-[#aebfa8]"
+                }`}
+              >
+                {category.name}
+              </button>
+            ))}
+          </div>
+
           <label className="relative block w-full sm:max-w-xs">
             <Search
               size={17}
@@ -271,7 +324,7 @@ export default function Services() {
 
             <p className="mt-2 text-sm text-[#778078]">
               {services.length
-                ? "Try another search."
+                ? "Try another search or category."
                 : "There are no active services available just yet. Please check back soon."}
             </p>
 
@@ -279,16 +332,22 @@ export default function Services() {
               <button
                 onClick={() => {
                   setSearch("");
+                  setSelectedCategory("all");
                 }}
                 className="mt-4 text-sm font-semibold text-[#214e41] underline underline-offset-4"
               >
-                Clear search
+                Clear filters
               </button>
             )}
           </div>
         ) : (
           <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
             {visibleServices.map((service, index) => {
+              const category = categories.find(
+                (item) =>
+                  String(item._id) === String(categoryIdOf(service))
+              );
+
               return (
                 <article
                   key={service._id}
@@ -296,7 +355,7 @@ export default function Services() {
                 >
                   <div className="flex items-center justify-between">
                     <span className="text-xs font-semibold uppercase tracking-[.15em] text-[#8a987f]">
-                      Available service
+                      {category?.name || "Available service"}
                     </span>
 
                     <span className="text-xs tabular-nums text-[#a1a79d]">

@@ -1166,6 +1166,9 @@ import {
   UserCheck,
   CalendarCheck2,
   MessageSquareHeart,
+  Stethoscope,
+  Sparkles,
+  HeartHandshake,
   ShieldCheck,
   SlidersHorizontal,
 } from "lucide-react";
@@ -1231,6 +1234,7 @@ function Home() {
   const [menuOpen, setMenuOpen] = useState(false);
 
   // Dynamic catalog state
+  const [categories, setCategories] = useState([]);
   const [services, setServices] = useState([]);
   const [catalogLoading, setCatalogLoading] = useState(true);
   const [catalogError, setCatalogError] = useState(false);
@@ -1271,9 +1275,22 @@ function Home() {
         setCatalogLoading(true);
         setCatalogError(false);
 
-        const [srvRes] = await Promise.allSettled([api.get("/services")]);
+        const [catRes, srvRes] = await Promise.allSettled([
+          api.get("/categories"),
+          api.get("/services"),
+        ]);
 
         if (!active) return;
+
+        if (catRes.status === "fulfilled") {
+          const rawCats =
+            catRes.value.data?.categories ??
+            catRes.value.data?.data ??
+            catRes.value.data ??
+            [];
+          const list = Array.isArray(rawCats) ? rawCats : [];
+          setCategories(list.filter((c) => c.isActive !== false));
+        }
 
         if (srvRes.status === "fulfilled") {
           const rawSrvs =
@@ -1285,7 +1302,7 @@ function Home() {
           setServices(list.filter((s) => s.isActive !== false));
         }
 
-        if (srvRes.status === "rejected") {
+        if (catRes.status === "rejected" && srvRes.status === "rejected") {
           setCatalogError(true);
         }
       } catch {
@@ -1335,6 +1352,17 @@ function Home() {
     const h = Math.floor(mins / 60);
     const m = mins % 60;
     return m ? `${h} hr ${m} min` : `${h} hr`;
+  };
+
+  const getCategoryName = (service) => {
+    if (!service.category) return "General Care";
+    if (typeof service.category === "object") {
+      return service.category.name || "General Care";
+    }
+    const matched = categories.find(
+      (c) => c._id === service.category || c.id === service.category
+    );
+    return matched?.name || "Care & Wellness";
   };
 
   return (
@@ -1726,6 +1754,142 @@ function Home() {
           </div>
         </section>
 
+        {/* 2. Dynamic Categories Section */}
+        <section className="border-y border-[#162a23]/10 bg-[#f2ede4] py-20 lg:py-24">
+          <div className="mx-auto max-w-7xl px-6 lg:px-12">
+            <Reveal className="flex flex-col justify-between gap-6 md:flex-row md:items-end">
+              <div className="max-w-xl">
+                <p className="text-xs font-bold uppercase tracking-[0.2em] text-[#b85838]">
+                  Categories
+                </p>
+                <h2 className="mt-3 font-serif text-3xl font-normal tracking-tight text-[#162a23] sm:text-4xl">
+                  Browse by area of care
+                </h2>
+              </div>
+
+              <Link
+                to="/services"
+                className="group inline-flex items-center gap-2 text-sm font-semibold text-[#1e3d32] underline decoration-[#b85838]/60 decoration-2 underline-offset-4 transition hover:decoration-[#b85838]"
+              >
+                View all services
+                <ArrowRight
+                  size={15}
+                  className="transition-transform duration-300 group-hover:translate-x-1"
+                />
+              </Link>
+            </Reveal>
+
+            {catalogLoading ? (
+              <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {[1, 2, 3].map((item) => (
+                  <div
+                    key={item}
+                    className="h-48 animate-pulse rounded-2xl border border-[#162a23]/10 bg-[#faf8f5]"
+                  />
+                ))}
+              </div>
+            ) : catalogError ? (
+              <Reveal className="mt-12 rounded-2xl border border-[#162a23]/15 bg-[#faf8f5] p-8">
+                <p className="font-serif text-xl text-[#162a23]">
+                  Unable to load categories right now.
+                </p>
+                <p className="mt-2 text-sm text-[#4b5f58]">
+                  You can still explore all available appointments on the
+                  services page.
+                </p>
+                <Link
+                  to="/services"
+                  className="mt-5 inline-flex items-center gap-2 rounded-full bg-[#b85838] px-5 py-2.5 text-xs font-semibold uppercase tracking-wider text-white transition hover:bg-[#9f492d]"
+                >
+                  Open Services Directory
+                </Link>
+              </Reveal>
+            ) : categories.length === 0 ? (
+              <Reveal className="mt-12 rounded-2xl border border-[#162a23]/15 bg-[#faf8f5] p-8">
+                <p className="font-serif text-xl text-[#162a23]">
+                  Categories are being updated.
+                </p>
+                <p className="mt-2 text-sm text-[#4b5f58]">
+                  Browse all active sessions directly in our services catalog.
+                </p>
+              </Reveal>
+            ) : (
+              <div className="mt-12 grid gap-6 md:grid-cols-2 lg:grid-cols-3">
+                {categories.map((category, idx) => {
+                  const categoryId = category._id || category.id;
+                  const themes = [
+                    {
+                      bg: "bg-[#faf8f5]",
+                      accent: "bg-[#e3ebe3] text-[#1e3d32]",
+                      borderHover: "hover:border-[#1e3d32]/40",
+                      icon: <Stethoscope size={20} strokeWidth={1.7} />,
+                    },
+                    {
+                      bg: "bg-[#fcf9f4]",
+                      accent: "bg-[#f3e2d8] text-[#b85838]",
+                      borderHover: "hover:border-[#b85838]/50",
+                      icon: <Sparkles size={20} strokeWidth={1.7} />,
+                    },
+                    {
+                      bg: "bg-[#f7f9f7]",
+                      accent: "bg-[#dde6e1] text-[#1e3d32]",
+                      borderHover: "hover:border-[#1e3d32]/40",
+                      icon: <HeartHandshake size={20} strokeWidth={1.7} />,
+                    },
+                  ];
+                  const theme = themes[idx % themes.length];
+
+                  return (
+                    <Reveal
+                      key={categoryId || category.name}
+                      delay={idx * 90}
+                      className="h-full"
+                    >
+                      <Link
+                        to={`/services?category=${encodeURIComponent(
+                          categoryId || category.name
+                        )}`}
+                        className={`group flex h-full flex-col justify-between rounded-2xl border border-[#162a23]/12 ${theme.bg} p-7 transition-all duration-500 ease-[cubic-bezier(0.22,1,0.36,1)] hover:-translate-y-1.5 ${theme.borderHover} hover:bg-white hover:shadow-[0_18px_40px_-18px_rgba(22,42,35,0.14)]`}
+                      >
+                        <div>
+                          <div className="flex items-center justify-between">
+                            <span
+                              className={`flex h-11 w-11 items-center justify-center rounded-full transition-transform duration-500 ease-out group-hover:scale-110 ${theme.accent}`}
+                            >
+                              {theme.icon}
+                            </span>
+
+                            <span className="font-serif text-sm italic text-[#5f726b] transition-colors duration-300 group-hover:text-[#b85838]">
+                              0{idx + 1}
+                            </span>
+                          </div>
+
+                          <h3 className="mt-7 font-serif text-2xl text-[#162a23] transition-transform duration-300 group-hover:translate-x-0.5">
+                            {category.name}
+                          </h3>
+
+                          <p className="mt-2.5 text-sm leading-relaxed text-[#4b5f58]">
+                            {category.description ||
+                              `Explore specialists, durations, and open appointment slots in ${category.name}.`}
+                          </p>
+                        </div>
+
+                        <div className="mt-8 flex items-center justify-between border-t border-[#162a23]/10 pt-4 text-xs font-bold uppercase tracking-wider text-[#1e3d32] group-hover:text-[#b85838]">
+                          <span>Explore {category.name}</span>
+                          <ArrowRight
+                            size={15}
+                            className="transition-transform duration-300 group-hover:translate-x-1.5"
+                          />
+                        </div>
+                      </Link>
+                    </Reveal>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </section>
+
         {/* 3. Services Discovery Section */}
         <section className="mx-auto max-w-7xl px-6 py-24 lg:px-12">
           <div className="grid gap-12 lg:grid-cols-12">
@@ -1789,6 +1953,7 @@ function Home() {
                     const serviceId = service._id || service.id;
                     const priceLabel = formatPrice(service.price);
                     const durationLabel = formatDuration(service.duration);
+                    const categoryLabel = getCategoryName(service);
 
                     return (
                       <Reveal
@@ -1805,6 +1970,10 @@ function Home() {
                           <div className="flex flex-col justify-between gap-6 sm:flex-row sm:items-center">
                             <div className="max-w-xl transition-transform duration-300 ease-out group-hover:translate-x-1.5">
                               <div className="flex flex-wrap items-center gap-3 text-xs">
+                                <span className="rounded-full bg-[#e4ebe4] px-3 py-1 font-semibold text-[#1e3d32]">
+                                  {categoryLabel}
+                                </span>
+
                                 {durationLabel && (
                                   <span className="inline-flex items-center gap-1 font-medium text-[#4b5f58]">
                                     <Clock size={13} />
@@ -1888,8 +2057,8 @@ function Home() {
                     Find your service.
                   </h3>
                   <p className="mt-3 text-sm leading-relaxed text-[#4b5f58]">
-                    Describe what you need to locate the right consultation or
-                    care session.
+                    Browse by category or describe what you need to locate the
+                    right consultation or care session.
                   </p>
                 </div>
               </Reveal>

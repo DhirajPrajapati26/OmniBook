@@ -1,27 +1,12 @@
-
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import {
-  CalendarDays,
-  ArrowLeft,
-  Plus,
-  Pencil,
-  Trash2,
-  X,
-  RefreshCw,
-  Clock,
-  IndianRupee,
-  BriefcaseBusiness,
-  Leaf,
+  ArrowLeft, Plus, Pencil, Trash2, X, RefreshCw, Clock,
+  IndianRupee, BriefcaseBusiness, Leaf, Layers3,
 } from "lucide-react";
 import api from "../api/axios";
 
-const emptyForm = {
-  name: "",
-  description: "",
-  duration: 30,
-  price: "",
-};
+const emptyForm = { name: "", description: "", duration: 30, price: "" };
 
 function ManageServices() {
   const [services, setServices] = useState([]);
@@ -33,26 +18,20 @@ function ManageServices() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const fetchServices = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
     setError("");
-
     try {
-      const response = await api.get("/services/admin/all");
-      setServices(response.data.services || []);
+      const serviceResponse = await api.get("/services/admin/all");
+      setServices(serviceResponse.data.services || []);
     } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          "Unable to load services. Check your admin login."
-      );
+      setError(err.response?.data?.message || "Unable to load services. Check your admin login.");
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    fetchServices();
   }, []);
+
+  useEffect(() => { fetchData(); }, [fetchData]);
 
   const openAddForm = () => {
     setForm(emptyForm);
@@ -75,17 +54,9 @@ function ManageServices() {
     setShowForm(true);
   };
 
-  const closeForm = () => {
-    setShowForm(false);
-    setError("");
-  };
-
-  const handleChange = (event) => {
-    setForm((previous) => ({
-      ...previous,
-      [event.target.name]: event.target.value,
-    }));
-  };
+  const closeForm = () => { setShowForm(false); setError(""); };
+  const handleChange = (event) =>
+    setForm((previous) => ({ ...previous, [event.target.name]: event.target.value }));
 
   const handleSubmit = async (event) => {
     event.preventDefault();
@@ -100,15 +71,9 @@ function ManageServices() {
       price: Number(form.price),
     };
 
-    if (
-      !payload.name ||
-      !payload.description ||
-      !Number.isFinite(payload.duration) ||
-      payload.duration <= 0 ||
-      !Number.isFinite(payload.price) ||
-      payload.price < 0
-    ) {
-      setError("Enter valid service details, duration, and price.");
+    if (!payload.name || !payload.description || !Number.isFinite(payload.duration) ||
+        payload.duration <= 0 || !Number.isFinite(payload.price) || payload.price < 0) {
+      setError("Enter a name, description, valid duration, and non-negative price.");
       setSaving(false);
       return;
     }
@@ -116,372 +81,116 @@ function ManageServices() {
     try {
       if (editingId) {
         await api.patch(`/services/${editingId}`, payload);
-        setNotice("Service updated successfully.");
+        setNotice("Service details have been updated.");
       } else {
         await api.post("/services", payload);
-        setNotice("Service added successfully.");
+        setNotice("The new service is ready to be assigned to a provider.");
       }
-
       setShowForm(false);
       setForm(emptyForm);
       setEditingId(null);
-      await fetchServices();
+      await fetchData();
     } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          "Unable to save the service. Please try again."
-      );
+      setError(err.response?.data?.message || "Unable to save this service. Please review the details and try again.");
     } finally {
       setSaving(false);
     }
   };
 
   const handleDeactivate = async (service) => {
-    const confirmed = window.confirm(
-      `Deactivate "${service.name}"? It will no longer appear as an active service.`
-    );
-
-    if (!confirmed) return;
-
+    if (!window.confirm(`Deactivate "${service.name}"? Existing bookings will remain, but customers will no longer be able to book it.`)) return;
     setError("");
     setNotice("");
-
     try {
       await api.delete(`/services/${service._id}`);
-      setNotice("Service deactivated successfully.");
-      await fetchServices();
+      setNotice(`${service.name} has been deactivated.`);
+      await fetchData();
     } catch (err) {
-      setError(
-        err.response?.data?.message ||
-          "Unable to deactivate this service."
-      );
+      setError(err.response?.data?.message || "Unable to deactivate this service.");
     }
   };
 
-  const inputClass =
-    "mt-2 w-full rounded-xl border border-[#dfe4db] bg-white px-4 py-3 text-sm text-[#263a31] outline-none transition placeholder:text-[#9aa49c] focus:border-[#78977b] focus:ring-4 focus:ring-[#e8eee5]";
+  const inputClass = "mt-2 w-full rounded-xl border border-[#dedfd5] bg-[#fffefa] px-4 py-3 text-sm text-[#263a31] outline-none transition placeholder:text-[#9aa49c] focus:border-[#78977b] focus:ring-4 focus:ring-[#e8eee5]";
 
   return (
-    <div className="min-h-screen bg-[#faf9f6] text-[#263a31]">
-      <header className="border-b border-[#e5e7df] bg-[#fdfdfa]">
+    <div className="min-h-screen bg-[#f7f6f0] text-[#263a31]">
+      <header className="border-b border-[#e7e6dc] bg-[#fbfaf5]">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
           <Link to="/admin" className="flex items-center gap-3">
-            <span className="rounded-xl bg-[#214e41] p-2.5 text-white">
-              <CalendarDays size={22} />
-            </span>
-            <span className="text-xl font-bold tracking-tight text-[#214e41]">
-              OmniBook <span className="font-medium text-[#78977b]">Admin</span>
-            </span>
+            <span className="rounded-xl bg-[#214e41] p-2.5 text-white"><Layers3 size={21} /></span>
+            <span className="text-lg font-bold tracking-tight text-[#214e41]">OmniBook <span className="font-medium text-[#8a9b83]">/ Studio</span></span>
           </Link>
-
-          <Link
-            to="/admin"
-            className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[#526157] transition hover:bg-[#edf1e9]"
-          >
-            <ArrowLeft size={17} />
-            Dashboard
+          <Link to="/admin" className="inline-flex items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[#526157] hover:bg-[#edf1e9]">
+            <ArrowLeft size={17} /> Dashboard
           </Link>
         </div>
       </header>
 
       <main className="mx-auto max-w-7xl px-5 py-9 sm:px-8 sm:py-12">
-        <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-          <div>
-            <p className="text-xs font-bold uppercase tracking-[0.18em] text-[#78977b]">
-              Administration
-            </p>
-            <h1 className="mt-2 text-3xl font-bold tracking-tight text-[#214e41] sm:text-4xl">
-              Manage services
-            </h1>
-            <p className="mt-2 text-[#718078]">
-              Create and maintain the services customers can book.
-            </p>
+        <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-end">
+          <div className="max-w-2xl">
+            <p className="flex items-center gap-2 text-xs font-bold uppercase tracking-[.2em] text-[#829579]"><Leaf size={14} /> The catalogue</p>
+            <h1 className="mt-3 text-3xl font-semibold tracking-tight text-[#214e41] sm:text-4xl">Services, with a little structure.</h1>
+            <p className="mt-3 text-sm leading-6 text-[#778078]">Keep the catalogue clear so customers can find the right appointment without guesswork.</p>
           </div>
-
-          <div className="flex flex-wrap gap-3">
-            <button
-              type="button"
-              onClick={fetchServices}
-              disabled={loading}
-              className="inline-flex items-center gap-2 rounded-xl border border-[#dfe4db] bg-white px-4 py-3 text-sm font-semibold text-[#46564c] transition hover:bg-[#f0f2ed] disabled:opacity-50"
-            >
-              <RefreshCw
-                size={17}
-                className={loading ? "animate-spin" : ""}
-              />
-              Refresh
-            </button>
-
-            <button
-              type="button"
-              onClick={openAddForm}
-              className="inline-flex items-center gap-2 rounded-xl bg-[#214e41] px-5 py-3 text-sm font-semibold text-white transition hover:bg-[#173b30]"
-            >
-              <Plus size={18} />
-              Add service
-            </button>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" onClick={fetchData} disabled={loading} className="inline-flex items-center gap-2 rounded-xl border border-[#d9dfd4] bg-[#fffefa] px-4 py-3 text-sm font-semibold text-[#405347] hover:bg-[#f0f3eb] disabled:opacity-50"><RefreshCw size={16} className={loading ? "animate-spin" : ""} /> Refresh</button>
+            <button type="button" onClick={openAddForm} className="inline-flex items-center gap-2 rounded-xl bg-[#214e41] px-5 py-3 text-sm font-semibold text-white shadow-sm hover:bg-[#173b30]"><Plus size={17} /> Add service</button>
           </div>
         </div>
 
-        {notice && (
-          <div
-            role="status"
-            className="mt-6 rounded-xl border border-[#d5e2d3] bg-[#f0f6ee] p-4 text-sm text-[#285b3b]"
-          >
-            {notice}
-          </div>
-        )}
+        <div className="mt-7 grid gap-3 sm:grid-cols-2">
+          <div className="rounded-2xl border border-[#e6e5da] bg-[#fffefa] p-4"><p className="text-xs uppercase tracking-wider text-[#899187]">All services</p><p className="mt-2 text-2xl font-semibold text-[#214e41]">{services.length}</p></div>
+          <div className="rounded-2xl border border-[#e6e5da] bg-[#fffefa] p-4"><p className="text-xs uppercase tracking-wider text-[#899187]">Currently bookable</p><p className="mt-2 text-2xl font-semibold text-[#214e41]">{services.filter((item) => item.isActive !== false).length}</p></div>
+        </div>
 
-        {error && (
-          <div
-            role="alert"
-            className="mt-6 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700"
-          >
-            {error}
-          </div>
-        )}
+        {notice && <div role="status" className="mt-5 rounded-xl border border-[#d5e2d3] bg-[#f0f6ee] p-4 text-sm text-[#285b3b]">{notice}</div>}
+        {error && <div role="alert" className="mt-5 rounded-xl border border-red-200 bg-red-50 p-4 text-sm text-red-700">{error}</div>}
 
         {showForm && (
-          <section className="mt-8 rounded-3xl border border-[#e5e7df] bg-white p-6 shadow-[0_8px_28px_rgba(33,78,65,0.05)] sm:p-8">
-            <div className="mb-6 flex items-center justify-between gap-4">
-              <div>
-                <p className="text-xs font-bold uppercase tracking-[0.16em] text-[#78977b]">
-                  Service details
-                </p>
-                <h2 className="mt-2 text-xl font-bold text-[#214e41]">
-                  {editingId ? "Edit service" : "Add new service"}
-                </h2>
-                <p className="mt-1 text-sm text-[#718078]">
-                  Enter the service details below.
-                </p>
-              </div>
-
-              <button
-                type="button"
-                onClick={closeForm}
-                className="rounded-xl p-2 text-[#718078] transition hover:bg-[#f0f2ed] hover:text-[#214e41]"
-                aria-label="Close form"
-              >
-                <X size={20} />
-              </button>
+          <section className="mt-7 rounded-[1.75rem] border border-[#e5e5da] bg-[#fffefa] p-5 shadow-[0_14px_45px_rgba(33,78,65,.06)] sm:p-8">
+            <div className="mb-6 flex items-start justify-between gap-4">
+              <div><p className="text-xs font-bold uppercase tracking-[.18em] text-[#829579]">Service details</p><h2 className="mt-2 text-xl font-semibold text-[#214e41]">{editingId ? "Refine this service" : "Add something to the catalogue"}</h2><p className="mt-1 text-sm text-[#7a837a]">Set the time and price.</p></div>
+              <button type="button" onClick={closeForm} aria-label="Close form" className="rounded-xl p-2 text-[#718078] hover:bg-[#f0f2ed]"><X size={20} /></button>
             </div>
-
-            <form onSubmit={handleSubmit}>
-              <div className="grid gap-5 sm:grid-cols-2">
-                <div>
-                  <label
-                    htmlFor="name"
-                    className="text-sm font-semibold text-[#35483d]"
-                  >
-                    Service name
+            {(
+              <form onSubmit={handleSubmit}>
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <label className="text-sm font-semibold text-[#35483d]">Service name
+                    <input name="name" value={form.name} onChange={handleChange} className={inputClass} placeholder="e.g. Initial consultation" required />
                   </label>
-                  <input
-                    id="name"
-                    name="name"
-                    value={form.name}
-                    onChange={handleChange}
-                    className={inputClass}
-                    placeholder="e.g. Personal consultation"
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="duration"
-                    className="text-sm font-semibold text-[#35483d]"
-                  >
-                    Duration (minutes)
+                  <label className="text-sm font-semibold text-[#35483d]">Duration (minutes)
+                    <input name="duration" type="number" min="1" value={form.duration} onChange={handleChange} className={inputClass} required />
                   </label>
-                  <input
-                    id="duration"
-                    name="duration"
-                    type="number"
-                    min="1"
-                    value={form.duration}
-                    onChange={handleChange}
-                    className={inputClass}
-                    required
-                  />
-                </div>
-
-                <div>
-                  <label
-                    htmlFor="price"
-                    className="text-sm font-semibold text-[#35483d]"
-                  >
-                    Price (₹)
+                  <label className="text-sm font-semibold text-[#35483d]">Price (₹)
+                    <input name="price" type="number" min="0" step="0.01" value={form.price} onChange={handleChange} className={inputClass} placeholder="500" required />
                   </label>
-                  <input
-                    id="price"
-                    name="price"
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    value={form.price}
-                    onChange={handleChange}
-                    className={inputClass}
-                    placeholder="500"
-                    required
-                  />
-                </div>
-
-                <div className="sm:col-span-2">
-                  <label
-                    htmlFor="description"
-                    className="text-sm font-semibold text-[#35483d]"
-                  >
-                    Description
+                  <label className="text-sm font-semibold text-[#35483d] sm:col-span-2">Description
+                    <textarea name="description" value={form.description} onChange={handleChange} rows={3} className={inputClass} placeholder="A short, useful explanation of what this appointment includes." required />
                   </label>
-                  <textarea
-                    id="description"
-                    name="description"
-                    value={form.description}
-                    onChange={handleChange}
-                    className={inputClass}
-                    rows={4}
-                    placeholder="Describe this service..."
-                    required
-                  />
                 </div>
-              </div>
-
-              <div className="mt-6 flex flex-wrap gap-3">
-                <button
-                  type="submit"
-                  disabled={saving}
-                  className="rounded-xl bg-[#214e41] px-6 py-3 text-sm font-semibold text-white transition hover:bg-[#173b30] disabled:opacity-50"
-                >
-                  {saving
-                    ? "Saving..."
-                    : editingId
-                      ? "Save changes"
-                      : "Create service"}
-                </button>
-
-                <button
-                  type="button"
-                  onClick={closeForm}
-                  className="rounded-xl border border-[#dfe4db] px-6 py-3 text-sm font-semibold text-[#46564c] transition hover:bg-[#f4f5f0]"
-                >
-                  Cancel
-                </button>
-              </div>
-            </form>
+                <div className="mt-6 flex flex-wrap gap-3">
+                  <button type="submit" disabled={saving} className="rounded-xl bg-[#214e41] px-6 py-3 text-sm font-semibold text-white hover:bg-[#173b30] disabled:opacity-50">{saving ? "Saving…" : editingId ? "Save changes" : "Create service"}</button>
+                  <button type="button" onClick={closeForm} className="rounded-xl border border-[#dfe4db] px-6 py-3 text-sm font-semibold text-[#46564c] hover:bg-[#f4f5f0]">Cancel</button>
+                </div>
+              </form>
+            )}
           </section>
         )}
 
         <section className="mt-9">
-          <div className="mb-4 flex items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-bold text-[#263a31]">
-                All services
-              </h2>
-              <p className="mt-1 text-sm text-[#718078]">
-                Manage the services listed on your platform.
-              </p>
-            </div>
-            <span className="shrink-0 rounded-full bg-[#e8eee5] px-3 py-1.5 text-sm font-semibold text-[#426b55]">
-              {services.length} service{services.length === 1 ? "" : "s"}
-            </span>
-          </div>
-
-          {loading ? (
-            <div className="rounded-3xl border border-[#e5e7df] bg-white p-12 text-center text-[#718078]">
-              <RefreshCw
-                size={24}
-                className="mx-auto mb-3 animate-spin text-[#78977b]"
-              />
-              Loading services...
-            </div>
-          ) : services.length === 0 ? (
-            <div className="rounded-3xl border border-dashed border-[#d9dfd6] bg-white p-12 text-center">
-              <BriefcaseBusiness
-                size={40}
-                className="mx-auto text-[#78977b]"
-              />
-              <h3 className="mt-4 font-bold text-[#263a31]">
-                No services found
-              </h3>
-              <p className="mt-2 text-sm text-[#718078]">
-                Add your first service to get started.
-              </p>
-              <button
-                type="button"
-                onClick={openAddForm}
-                className="mt-5 inline-flex items-center gap-2 rounded-xl bg-[#214e41] px-4 py-2.5 text-sm font-semibold text-white hover:bg-[#173b30]"
-              >
-                <Plus size={16} /> Add your first service
-              </button>
-            </div>
-          ) : (
-            <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-              {services.map((service) => (
-                <article
-                  key={service._id}
-                  className="rounded-3xl border border-[#e5e7df] bg-white p-6 shadow-[0_8px_28px_rgba(33,78,65,0.04)] transition hover:-translate-y-0.5 hover:shadow-[0_12px_32px_rgba(33,78,65,0.08)]"
-                >
-                  <div className="flex items-start justify-between gap-3">
-                    <div className="rounded-2xl bg-[#e8eee5] p-3 text-[#214e41]">
-                      <BriefcaseBusiness size={24} />
-                    </div>
-                    <span
-                      className={`rounded-full px-3 py-1 text-xs font-semibold ${
-                        service.isActive === false
-                          ? "bg-[#f0f1ed] text-[#68736b]"
-                          : "bg-[#e8eee5] text-[#285b3b]"
-                      }`}
-                    >
-                      {service.isActive === false ? "Inactive" : "Active"}
-                    </span>
-                  </div>
-
-                  <h3 className="mt-5 text-lg font-bold text-[#263a31]">
-                    {service.name}
-                  </h3>
-                  <p className="mt-2 min-h-12 text-sm leading-6 text-[#718078]">
-                    {service.description || "No description provided."}
-                  </p>
-
-                  <div className="mt-5 flex flex-wrap gap-4 border-t border-[#edf0e9] pt-4 text-sm text-[#647168]">
-                    <span className="inline-flex items-center gap-1.5">
-                      <Clock size={16} className="text-[#78977b]" />
-                      {service.duration} min
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 font-semibold text-[#214e41]">
-                      <IndianRupee size={15} />
-                      {service.price}
-                    </span>
-                  </div>
-
-                  <div className="mt-5 flex gap-3">
-                    <button
-                      type="button"
-                      onClick={() => openEditForm(service)}
-                      className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#dfe4db] px-3 py-2.5 text-sm font-semibold text-[#46564c] transition hover:bg-[#f4f5f0]"
-                    >
-                      <Pencil size={16} /> Edit
-                    </button>
-
-                    {service.isActive !== false && (
-                      <button
-                        type="button"
-                        onClick={() => handleDeactivate(service)}
-                        className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-red-200 px-3 py-2.5 text-sm font-semibold text-red-700 transition hover:bg-red-50"
-                      >
-                        <Trash2 size={16} /> Deactivate
-                      </button>
-                    )}
-                  </div>
-                </article>
-              ))}
+          <div className="mb-4 flex items-end justify-between"><div><h2 className="text-xl font-semibold text-[#263a31]">The service list</h2><p className="mt-1 text-sm text-[#818980]">Services remain here when deactivated, so older appointments still make sense.</p></div><span className="text-sm font-medium text-[#7b867c]">{services.length} total</span></div>
+          {loading ? <div className="rounded-3xl border border-[#e5e7df] bg-[#fffefa] p-12 text-center text-[#718078]"><RefreshCw size={22} className="mx-auto mb-3 animate-spin" />Loading catalogue…</div> : services.length === 0 ? <div className="rounded-3xl border border-dashed border-[#d9dfd6] bg-[#fffefa] p-12 text-center"><BriefcaseBusiness size={34} className="mx-auto text-[#829579]" /><h3 className="mt-4 font-semibold">A fresh page</h3><p className="mt-2 text-sm text-[#718078]">There are no services yet. Add your first service to get started.</p></div> : (
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {services.map((service) => <article key={service._id} className="flex flex-col rounded-[1.5rem] border border-[#e5e5da] bg-[#fffefa] p-5 transition hover:border-[#cbd8c7] hover:shadow-[0_12px_32px_rgba(33,78,65,.06)]">
+                <div className="flex items-start justify-end gap-3"><span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${service.isActive === false ? "bg-[#f0f1ed] text-[#68736b]" : "bg-[#e8eee5] text-[#285b3b]"}`}>{service.isActive === false ? "Inactive" : "Active"}</span></div>
+                <h3 className="mt-5 text-lg font-semibold text-[#263a31]">{service.name}</h3><p className="mt-2 min-h-12 flex-1 text-sm leading-6 text-[#778078]">{service.description || "No description provided."}</p>
+                <div className="mt-5 flex gap-5 border-t border-[#edf0e9] pt-4 text-sm text-[#647168]"><span className="inline-flex items-center gap-1.5"><Clock size={15} />{service.duration} min</span><span className="inline-flex items-center gap-1 font-semibold text-[#214e41]"><IndianRupee size={14} />{service.price}</span></div>
+                <div className="mt-5 flex gap-2"><button type="button" onClick={() => openEditForm(service)} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#dfe4db] px-3 py-2.5 text-sm font-semibold text-[#46564c] hover:bg-[#f4f5f0]"><Pencil size={15} /> Edit</button>{service.isActive !== false && <button type="button" onClick={() => handleDeactivate(service)} className="inline-flex flex-1 items-center justify-center gap-2 rounded-xl border border-[#ead7d1] px-3 py-2.5 text-sm font-semibold text-[#a04f42] hover:bg-[#fbefec]"><Trash2 size={15} /> Deactivate</button>}</div>
+              </article>)}
             </div>
           )}
         </section>
-
-        <p className="mt-8 flex items-center gap-2 text-xs text-[#849087]">
-          <Leaf size={14} /> OmniBook · One platform. Every appointment.
-        </p>
       </main>
     </div>
   );

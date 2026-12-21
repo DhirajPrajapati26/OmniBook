@@ -29,7 +29,7 @@ function ManageAppointments() {
     setError("");
     setNotice("");
     try {
-      const response = await api.get("/bookings/admin/all");
+      const response = await api.get("/bookings");
       const bookings = response.data.bookings;
       if (!Array.isArray(bookings)) {
         throw new Error("The server returned an invalid appointments list.");
@@ -76,7 +76,7 @@ function ManageAppointments() {
     setNotice("");
 
     try {
-      const response = await api.patch(`/bookings/admin/${id}/status`, { status });
+      const response = await api.patch(`/bookings/${id}/status`, { status });
       const updatedBooking = response.data.booking;
 
       setAppointments((previous) =>

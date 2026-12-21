@@ -51,7 +51,7 @@ function Booking() {
     const loadService = async () => {
       setLoadingService(true);
       try {
-        const response = await api.get("/services");
+        const response = await api.get("/services/active");
         const found = (response.data.services || []).find(
           (item) => item._id === serviceId
         );
@@ -196,7 +196,7 @@ function Booking() {
     } catch (err) {
       setError(
         err.response?.data?.message ||
-          "Booking failed. Please select another time and try again."
+        "Booking failed. Please select another time and try again."
       );
 
       // Someone else may have taken the slot: refresh what is free.
@@ -222,17 +222,16 @@ function Booking() {
 
   const selectedDateLabel = date
     ? new Date(`${date}T12:00:00`).toLocaleDateString("en-IN", {
-        day: "numeric",
-        month: "long",
-        year: "numeric",
-      })
+      day: "numeric",
+      month: "long",
+      year: "numeric",
+    })
     : "";
 
   const chipClass = (selected) =>
-    `rounded-full border px-4 py-2 text-sm font-medium transition ${
-      selected
-        ? "border-[#214e41] bg-[#214e41] text-white"
-        : "border-[#dfe4db] bg-white text-[#35483d] hover:border-[#78977b] hover:bg-[#f5f8f2]"
+    `rounded-full border px-4 py-2 text-sm font-medium transition ${selected
+      ? "border-[#214e41] bg-[#214e41] text-white"
+      : "border-[#dfe4db] bg-white text-[#35483d] hover:border-[#78977b] hover:bg-[#f5f8f2]"
     } disabled:cursor-not-allowed disabled:opacity-60`;
 
   return (
@@ -354,11 +353,10 @@ function Booking() {
                                 setError("");
                               }}
                               aria-pressed={selected}
-                              className={`rounded-lg border px-2 py-3 text-sm font-medium transition ${
-                                selected
+                              className={`rounded-lg border px-2 py-3 text-sm font-medium transition ${selected
                                   ? "border-[#214e41] bg-[#214e41] text-white"
                                   : "border-[#dfe4db] bg-white text-[#35483d] hover:border-[#78977b] hover:bg-[#f5f8f2]"
-                              } disabled:cursor-not-allowed disabled:opacity-60`}
+                                } disabled:cursor-not-allowed disabled:opacity-60`}
                             >
                               {formatTime(startTime)}
                             </button>

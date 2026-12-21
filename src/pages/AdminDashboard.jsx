@@ -95,6 +95,7 @@ export default function AdminDashboard() {
 
   const [appointments, setAppointments] = useState([]);
   const [services, setServices] = useState([]);
+  const [providers, setProviders] = useState([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -109,13 +110,15 @@ export default function AdminDashboard() {
     setError("");
 
     try {
-      const [bookingResponse, serviceResponse] = await Promise.all([
-        api.get("/bookings/admin/all"),
+      const [bookingResponse, serviceResponse, providerResponse] = await Promise.all([
+        api.get("/bookings"),
         api.get("/services/admin/all"),
+        api.get("/providers/admin"),
       ]);
 
       setAppointments(bookingResponse.data.bookings || []);
       setServices(serviceResponse.data.services || []);
+      setProviders(providerResponse.data.providers || providerResponse.data.provider || []);
       setHasLoaded(true);
     } catch (err) {
       console.error("Dashboard loading error:", err);
@@ -587,7 +590,7 @@ export default function AdminDashboard() {
                 </p>
               </div>
 
-              <div className="grid gap-5 lg:grid-cols-3">
+              <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
                 <ManagementCard
                   to="/admin/services"
                   icon={<BriefcaseBusiness size={24} />}
@@ -601,7 +604,7 @@ export default function AdminDashboard() {
                   icon={<UserRound size={24} />}
                   title="Manage Providers"
                   description="Add providers, set their working hours and days off, and choose the services they offer."
-                  count="Providers and schedules"
+                  count={`${providers.length} providers and schedules`}
                 />
 
                 <ManagementCard

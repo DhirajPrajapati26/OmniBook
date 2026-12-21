@@ -1,187 +1,346 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import {
-  CalendarDays,
-  Clock,
   ArrowRight,
-  RefreshCw,
-  LogOut,
-  UserRound,
+  CalendarDays,
+  Clock3,
   Leaf,
+  Search,
+  Tag,
+  Sparkles,
+  LogOut,
+  LayoutDashboard,
 } from "lucide-react";
 import api from "../api/axios";
 
-function Services() {
-  const [services, setServices] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
-  const [user, setUser] = useState(null);
-  const [authLoading, setAuthLoading] = useState(true);
+export default function Services() {
   const navigate = useNavigate();
 
+  const [services, setServices] = useState([]);
+  const [search, setSearch] = useState("");
+
+  const [user, setUser] = useState(null);
+  const [authLoading, setAuthLoading] = useState(true);
+
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState("");
+
+  // Check authenticated user
   useEffect(() => {
-    const fetchServices = async () => {
-      try {
-        const response = await api.get("/services");
-        setServices(response.data.services || []);
-      } catch (err) {
-        setError(err.response?.data?.message || "Unable to load services. Please try again.");
-      } finally {
-        setLoading(false);
-      }
-    };
+    let alive = true;
 
     const checkAuth = async () => {
       try {
-        const response = await api.get("/auth/me");
-        const currentUser = response.data.user || response.data.data?.user || null;
-        setUser(currentUser);
-      } catch {
-        setUser(null);
+        const response = await api.get("/auth/me", {
+          headers: {
+            "Cache-Control": "no-cache",
+          },
+        });
+
+        if (alive) {
+          setUser(response.data?.user || null);
+        }
+      } catch (err) {
+        if (alive) {
+          setUser(null);
+        }
       } finally {
-        setAuthLoading(false);
+        if (alive) {
+          setAuthLoading(false);
+        }
       }
     };
 
-    fetchServices();
     checkAuth();
+
+    return () => {
+      alive = false;
+    };
   }, []);
 
+  // Load services
+  useEffect(() => {
+    let alive = true;
+
+    const load = async () => {
+      setLoading(true);
+      setError("");
+
+      try {
+        const serviceResult = await api.get("/services/active");
+
+        if (!alive) return;
+
+        setServices(serviceResult.data.services || []);
+      } catch (err) {
+        if (alive) {
+          setError(
+            err.response?.data?.message ||
+              "We couldn't load the service list. Please try again."
+          );
+        }
+      } finally {
+        if (alive) {
+          setLoading(false);
+        }
+      }
+    };
+
+    load();
+
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  // Logout
   const handleLogout = async () => {
     try {
       await api.post("/auth/logout");
+
       setUser(null);
-      navigate("/login");
+      navigate("/");
     } catch (err) {
       console.error("Logout failed:", err);
-      setError(err.response?.data?.message || "Unable to log out. Please try again.");
     }
   };
 
+  const isAdmin = user?.role?.toLowerCase() === "admin";
+
+  const visibleServices = useMemo(() => {
+    return services.filter((service) => {
+      const term = search.trim().toLowerCase();
+
+      const matchesSearch =
+        !term ||
+        `${service.name || ""} ${service.description || ""}`
+          .toLowerCase()
+          .includes(term);
+
+      return matchesSearch;
+    });
+  }, [services, search]);
+
   return (
-    <div className="min-h-screen bg-[#faf9f6] text-[#263a31]">
-      <nav className="border-b border-[#e5e7df] bg-[#fdfdfa]">
+    <div className="min-h-screen bg-[#f7f6f0] text-[#263a31]">
+      <header className="border-b border-[#e8e6dc] bg-[#fbfaf5]">
         <div className="mx-auto flex max-w-7xl items-center justify-between px-5 py-4 sm:px-8">
-          <Link to="/" className="flex items-center gap-2.5 text-xl font-bold tracking-tight text-[#214e41]">
-            <span className="rounded-xl bg-[#214e41] p-2 text-white">
-              <CalendarDays size={22} />
+          <Link to="/" className="flex items-center gap-3">
+            <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#214e41] text-white">
+              <CalendarDays size={20} />
             </span>
-            OmniBook
+
+            <span className="text-xl font-bold tracking-tight text-[#214e41]">
+              OmniBook<span className="text-[#91a184]">.</span>
+            </span>
           </Link>
 
-          <div className="flex items-center gap-2 sm:gap-3">
+          <nav className="flex items-center gap-2 text-sm font-semibold">
+            <Link
+              to="/ai-assistant"
+              className="hidden rounded-xl px-3 py-2 text-[#526157] hover:bg-[#edf1e9] sm:block"
+            >
+              Ask the assistant
+            </Link>
+
             {!authLoading && (
-              user ? (
-                <>
-                  <Link
-                    to={user.role === "admin" ? "/admin" : "/appointments"}
-                    className="hidden items-center gap-2 rounded-xl px-3 py-2 text-sm font-semibold text-[#4c5e52] hover:bg-[#edf1e9] sm:flex"
-                  >
-                    <UserRound size={17} />
-                    {user.role === "admin" ? "Dashboard" : "My appointments"}
-                  </Link>
-                  <button
-                    type="button"
-                    onClick={handleLogout}
-                    className="inline-flex items-center gap-2 rounded-xl border border-[#dfe4db] px-3 py-2 text-sm font-semibold text-[#46564c] hover:bg-[#f0f2ed] sm:px-4"
-                  >
-                    <LogOut size={16} /> Logout
-                  </button>
-                </>
-              ) : (
-                <>
-                  <Link to="/login" className="rounded-xl px-3 py-2 text-sm font-semibold text-[#46564c] hover:bg-[#edf1e9] sm:px-4">
-                    Login
-                  </Link>
-                  <Link to="/signup" className="rounded-xl bg-[#214e41] px-4 py-2.5 text-sm font-semibold text-white transition hover:bg-[#173b30]">
-                    Sign up
-                  </Link>
-                </>
-              )
+              <>
+                {user ? (
+                  <>
+                    {isAdmin ? (
+                      <Link
+                        to="/admin"
+                        className="flex items-center gap-2 rounded-xl px-3 py-2 text-[#526157] hover:bg-[#edf1e9]"
+                      >
+                        <LayoutDashboard size={16} />
+                        <span>Dashboard</span>
+                      </Link>
+                    ) : (
+                      <Link
+                        to="/appointments"
+                        className="rounded-xl px-3 py-2 text-[#526157] hover:bg-[#edf1e9]"
+                      >
+                        My appointments
+                      </Link>
+                    )}
+
+                    <button
+                      onClick={handleLogout}
+                      className="flex items-center gap-2 rounded-xl bg-[#214e41] px-4 py-2.5 text-white hover:bg-[#173b30]"
+                    >
+                      <LogOut size={16} />
+                      Logout
+                    </button>
+                  </>
+                ) : (
+                  <>
+                    <Link
+                      to="/login"
+                      className="rounded-xl px-3 py-2 text-[#526157] hover:bg-[#edf1e9]"
+                    >
+                      Sign in
+                    </Link>
+
+                    <Link
+                      to="/signup"
+                      className="rounded-xl bg-[#214e41] px-4 py-2.5 text-white hover:bg-[#173b30]"
+                    >
+                      Sign up
+                    </Link>
+                  </>
+                )}
+              </>
             )}
-          </div>
+          </nav>
         </div>
-      </nav>
+      </header>
 
       <main className="mx-auto max-w-7xl px-5 py-10 sm:px-8 sm:py-14">
-        <div className="max-w-3xl">
-          <div className="inline-flex items-center gap-2 rounded-full border border-[#dbe4d8] bg-[#edf2e9] px-3 py-1.5 text-xs font-bold uppercase tracking-[0.14em] text-[#426b55]">
-            <Leaf size={14} /> Explore our services
-          </div>
-          <h1 className="mt-5 text-3xl font-bold tracking-tight text-[#214e41] sm:text-5xl">
-            Find the right appointment.
-          </h1>
-          <p className="mt-4 max-w-2xl text-base leading-7 text-[#718078]">
-            Browse available services, compare durations and prices, and choose a time that works for you.
-          </p>
-        </div>
+        <div className="grid gap-8 lg:grid-cols-[1.2fr_.8fr] lg:items-end">
+          <div>
+            <p className="inline-flex items-center gap-2 rounded-full border border-[#dce4d7] bg-[#edf2e9] px-3 py-1.5 text-xs font-bold uppercase tracking-[.16em] text-[#426b55]">
+              <Leaf size={13} /> A considered way to book
+            </p>
 
-        {loading && (
-          <div className="py-16 text-center text-[#718078]">
-            <RefreshCw size={24} className="mx-auto mb-3 animate-spin text-[#78977b]" />
-            Loading services...
-          </div>
-        )}
+            <h1 className="mt-5 max-w-2xl text-4xl font-semibold leading-[1.08] tracking-tight text-[#214e41] sm:text-5xl">
+              Find a service that fits your day.
+            </h1>
 
-        {error && !loading && (
-          <div className="mt-8 rounded-2xl border border-red-200 bg-red-50 p-5 text-red-700">
-            <p>{error}</p>
-            <button type="button" onClick={() => window.location.reload()} className="mt-3 inline-flex items-center gap-2 font-semibold">
-              <RefreshCw size={16} /> Try again
-            </button>
-          </div>
-        )}
-
-        {!loading && !error && services.length === 0 && (
-          <div className="mt-10 rounded-3xl border border-dashed border-[#d9dfd6] bg-white p-10 text-center">
-            <CalendarDays size={36} className="mx-auto text-[#78977b]" />
-            <h2 className="mt-4 text-lg font-bold text-[#263a31]">No services available yet</h2>
-            <p className="mt-2 text-sm text-[#718078]">
-              Please check again after the administrator adds services.
+            <p className="mt-4 max-w-xl text-base leading-7 text-[#778078]">
+              Browse the services, compare the details, and choose a time that
+              works. No endless back-and-forth required.
             </p>
           </div>
-        )}
 
-        {!loading && !error && services.length > 0 && (
-          <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {services.map((service) => (
-              <article
-                key={service._id}
-                className="group flex flex-col rounded-3xl border border-[#e5e7df] bg-white p-6 shadow-[0_8px_28px_rgba(33,78,65,0.04)] transition duration-200 hover:-translate-y-1 hover:shadow-[0_16px_36px_rgba(33,78,65,0.09)]"
+          <div className="rounded-[1.5rem] border border-[#e5e4d9] bg-[#fffefa] p-5 sm:p-6">
+            <div className="flex items-center gap-2 text-sm font-semibold text-[#214e41]">
+              <Sparkles size={17} /> Prefer a conversation?
+            </div>
+
+            <p className="mt-2 text-sm leading-6 text-[#7a837a]">
+              Tell our assistant what you need in your own words and it can
+              guide you through booking.
+            </p>
+
+            <Link
+              to="/ai-assistant"
+              className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#214e41] underline decoration-[#b8c9b2] underline-offset-4"
+            >
+              Talk to the AI assistant <ArrowRight size={15} />
+            </Link>
+          </div>
+        </div>
+
+        <div className="mt-10 flex flex-col gap-4 border-y border-[#e6e5da] py-5 sm:flex-row sm:items-center sm:justify-end">
+          <label className="relative block w-full sm:max-w-xs">
+            <Search
+              size={17}
+              className="absolute left-3.5 top-1/2 -translate-y-1/2 text-[#8b958a]"
+            />
+
+            <input
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search services…"
+              className="w-full rounded-xl border border-[#dedfd5] bg-[#fffefa] py-3 pl-10 pr-4 text-sm outline-none focus:border-[#78977b] focus:ring-4 focus:ring-[#e8eee5]"
+            />
+          </label>
+        </div>
+
+        {loading ? (
+          <div className="py-20 text-center text-sm text-[#778078]">
+            Gathering the available services…
+          </div>
+        ) : error ? (
+          <div
+            role="alert"
+            className="mt-8 rounded-2xl border border-red-200 bg-red-50 p-5 text-sm text-red-700"
+          >
+            {error}
+          </div>
+        ) : visibleServices.length === 0 ? (
+          <div className="mt-8 rounded-[1.5rem] border border-dashed border-[#d9dfd6] bg-[#fffefa] p-12 text-center">
+            <Tag size={30} className="mx-auto text-[#829579]" />
+
+            <h2 className="mt-4 text-lg font-semibold text-[#263a31]">
+              {services.length
+                ? "Nothing matches that search"
+                : "The catalogue is being prepared"}
+            </h2>
+
+            <p className="mt-2 text-sm text-[#778078]">
+              {services.length
+                ? "Try another search."
+                : "There are no active services available just yet. Please check back soon."}
+            </p>
+
+            {services.length > 0 && (
+              <button
+                onClick={() => {
+                  setSearch("");
+                }}
+                className="mt-4 text-sm font-semibold text-[#214e41] underline underline-offset-4"
               >
-                <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-[#e8eee5] text-[#214e41] transition group-hover:bg-[#214e41] group-hover:text-white">
-                  <CalendarDays size={24} />
-                </div>
-                <h2 className="mt-5 text-xl font-bold text-[#263a31]">{service.name}</h2>
-                <p className="mt-2 min-h-12 flex-1 text-sm leading-6 text-[#718078]">
-                  {service.description || "Book this service at a convenient time."}
-                </p>
-
-                <div className="mt-5 flex items-center justify-between border-t border-[#edf0e9] pt-4">
-                  <span className="flex items-center gap-1.5 text-sm text-[#718078]">
-                    <Clock size={16} /> {service.duration} min
-                  </span>
-                  <span className="text-lg font-bold text-[#214e41]">₹{service.price}</span>
-                </div>
-
-                <Link
-                  to={`/book/${service._id}`}
-                  className="mt-6 flex items-center justify-center gap-2 rounded-xl bg-[#214e41] px-4 py-3 font-semibold text-white transition hover:bg-[#173b30]"
+                Clear search
+              </button>
+            )}
+          </div>
+        ) : (
+          <div className="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            {visibleServices.map((service, index) => {
+              return (
+                <article
+                  key={service._id}
+                  className="group flex min-h-[285px] flex-col rounded-[1.6rem] border border-[#e5e4d9] bg-[#fffefa] p-6 transition duration-200 hover:-translate-y-1 hover:border-[#cbd8c7] hover:shadow-[0_18px_42px_rgba(33,78,65,.08)]"
                 >
-                  Book appointment <ArrowRight size={17} />
-                </Link>
-              </article>
-            ))}
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold uppercase tracking-[.15em] text-[#8a987f]">
+                      Available service
+                    </span>
+
+                    <span className="text-xs tabular-nums text-[#a1a79d]">
+                      {String(index + 1).padStart(2, "0")}
+                    </span>
+                  </div>
+
+                  <h2 className="mt-7 text-xl font-semibold tracking-tight text-[#263a31]">
+                    {service.name}
+                  </h2>
+
+                  <p className="mt-2 flex-1 text-sm leading-6 text-[#778078]">
+                    {service.description ||
+                      "A straightforward appointment, arranged around your schedule."}
+                  </p>
+
+                  <div className="mt-6 flex items-end justify-between border-t border-[#eeeee6] pt-4">
+                    <div className="flex items-center gap-1.5 text-sm text-[#778078]">
+                      <Clock3 size={15} />
+                      {service.duration} min
+                    </div>
+
+                    <div className="text-lg font-semibold text-[#214e41]">
+                      ₹{Number(service.price || 0).toLocaleString("en-IN")}
+                    </div>
+                  </div>
+
+                  <Link
+                    to={`/book/${service._id}`}
+                    className="mt-5 flex items-center justify-between rounded-xl bg-[#214e41] px-4 py-3 text-sm font-semibold text-white transition hover:bg-[#173b30]"
+                  >
+                    <span>Choose a time</span>
+                    <ArrowRight size={17} className="transition group-hover:translate-x-1" />
+                  </Link>
+                </article>
+              );
+            })}
           </div>
         )}
       </main>
 
-      <footer className="border-t border-[#e5e7df] px-5 py-6 text-center text-xs text-[#7c877e]">
-        OmniBook · One platform. Every appointment.
+      <footer className="mt-14 border-t border-[#e6e5da] px-5 py-7 text-center text-xs tracking-wide text-[#899187]">
+        OmniBook · Appointments made a little more human.
       </footer>
     </div>
   );
 }
-
-export default Services;
